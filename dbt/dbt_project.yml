@@ -1,0 +1,19 @@
+name: rideshare
+version: "1.0.0"
+config-version: 2
+
+profile: rideshare
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+models:
+  rideshare:
+    silver:
+      +schema: silver
+      +materialized: view
+    gold:
+      +schema: gold
+      +materialized: table

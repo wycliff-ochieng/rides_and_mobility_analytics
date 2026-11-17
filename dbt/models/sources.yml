@@ -1,0 +1,18 @@
+version: 2
+
+sources:
+  - name: staging
+    description: Redshift staging mirror, loaded by `python -m pipeline` with COPY.
+    schema: staging
+    tables:
+      - name: rides
+      - name: ride_status_history
+      - name: riders
+      - name: drivers
+      - name: vehicles
+      - name: driver_vehicles
+      - name: driver_locations_latest
+      - name: locations
+      - name: fares
+      - name: payments
+      - name: ride_ratings

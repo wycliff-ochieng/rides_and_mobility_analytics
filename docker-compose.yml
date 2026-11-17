@@ -1,0 +1,60 @@
+name: ridewave
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ridewave_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ridewave}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ridewave}
+      POSTGRES_DB: ${POSTGRES_DB:-ridewave}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ridewave_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ridewave} -d ${POSTGRES_DB:-ridewave}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    command:
+      - postgres
+      - -c
+      - log_statement=none
+      - -c
+      - max_connections=200
+
+  api:
+    build: .
+    container_name: ridewave_api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ridewave}:${POSTGRES_PASSWORD:-ridewave}@postgres:5432/${POSTGRES_DB:-ridewave}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-ridewave}:${POSTGRES_PASSWORD:-ridewave}@postgres:5432/${POSTGRES_DB:-ridewave}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"
+
+  simulator:
+    build: .
+    container_name: ridewave_simulator
+    env_file: .env
+    environment:
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-ridewave}:${POSTGRES_PASSWORD:-ridewave}@postgres:5432/${POSTGRES_DB:-ridewave}
+      SIM_API_URL: http://api:8000
+      SIM_METRICS_PORT: 9101
+    ports:
+      - "${SIM_METRICS_PORT:-9101}:9101"
+    depends_on:
+      api:
+        condition: service_started
+    profiles: ["sim"]
+    command: ["python", "-m", "simulator", "live"]
+
+volumes:
+  ridewave_pgdata:

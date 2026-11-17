@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: slv_rides
+    description: One row per ride, newest extracted version.
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              values: [requested, accepted, in_progress, completed, cancelled]
+      - name: rider_id
+        tests:
+          - relationships:
+              to: ref('slv_riders')
+              field: id
+
+  - name: slv_riders
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: slv_drivers
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              values: [offline, available, on_trip]
+
+  - name: slv_vehicles
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: slv_locations
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: city
+        tests: [not_null]
+
+  - name: slv_driver_vehicles
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: slv_driver_locations
+    description: One row per driver (current city).
+    columns:
+      - name: driver_id
+        tests: [unique, not_null]
+
+  - name: slv_fares
+    description: Quoted fare per ride.
+    columns:
+      - name: ride_id
+        tests: [unique, not_null]
+
+  - name: slv_payments
+    description: One row per payment attempt.
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: payment_status
+        tests:
+          - accepted_values:
+              values: [captured, failed, refunded]
+
+  - name: slv_ride_status_history
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: slv_ride_ratings
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: ride_id
+        tests: [unique, not_null]
+      - name: rating_for_driver
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]

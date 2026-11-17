@@ -1,0 +1,21 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+.DS_Store
+sim_artifacts/
+
+# data platform artefacts
+.floci-data/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+
+# learner notes (private unless explicitly published)
+.vibe-wise/

@@ -1,0 +1,16 @@
+# The emulator publishes a dynamic host port, so the endpoint is resolved by
+# `python -m pipeline dbt-env` and passed in as environment variables.
+rideshare:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DBT_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_PORT', '5439') | int }}"
+      user: "{{ env_var('DBT_USER', 'dwadmin') }}"
+      password: "{{ env_var('DBT_PASSWORD', '') }}"
+      dbname: "{{ env_var('DBT_DBNAME', 'rideshare_dw') }}"
+      schema: staging
+      threads: 4
+      connect_timeout: 15
+      keepalives_idle: 0

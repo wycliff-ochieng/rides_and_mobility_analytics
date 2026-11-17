@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: fct_rides
+    description: One row per ride. Quoted fare, payment outcome, rating and durations.
+    columns:
+      - name: ride_id
+        tests: [unique, not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              values: [requested, accepted, in_progress, completed, cancelled]
+      - name: rider_id
+        tests:
+          - relationships:
+              to: ref('dim_riders')
+              field: rider_id
+      - name: driver_id
+        tests:
+          - relationships:
+              to: ref('dim_drivers')
+              field: driver_id
+      - name: pickup_location_id
+        tests:
+          - relationships:
+              to: ref('dim_locations')
+              field: location_id
+      - name: captured_amount
+        tests:
+          - not_negative
+
+  - name: fct_payment_attempts
+    description: One row per attempt; retries keep earlier rows.
+    columns:
+      - name: payment_attempt_id
+        tests: [unique, not_null]
+      - name: ride_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('fct_rides')
+              field: ride_id
+      - name: attempt_number
+        tests: [not_null]
+
+  - name: dim_riders
+    columns:
+      - name: rider_id
+        tests: [unique, not_null]
+
+  - name: dim_drivers
+    columns:
+      - name: driver_id
+        tests: [unique, not_null]
+
+  - name: dim_vehicles
+    columns:
+      - name: vehicle_id
+        tests: [unique, not_null]
+
+  - name: dim_locations
+    columns:
+      - name: location_id
+        tests: [unique, not_null]
+
+  - name: agg_daily_rides
+    description: Grain is (requested_date, pickup_city).
+    columns:
+      - name: requested_date
+        tests: [not_null]
+      - name: gross_revenue
+        tests: [not_negative]
+
+  - name: agg_driver_performance
+    columns:
+      - name: driver_id
+        tests: [unique, not_null]
+
+  - name: agg_hourly_demand
+    columns:
+      - name: requested_hour
+        tests: [not_null]
+
+  - name: agg_cancellations
+    columns:
+      - name: cancelled_rides
+        tests: [not_null]
