@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  # The API, the simulator and the audit triggers only behave correctly against
+  # a real PostgreSQL, so the job runs a database service instead of mocks.
+  tests:
+    name: API and simulator tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ridewave
+          POSTGRES_PASSWORD: ridewave
+          POSTGRES_DB: ridewave_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ridewave -d ridewave_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://ridewave:ridewave@localhost:5432/ridewave_test
+      DATABASE_URL: postgresql+psycopg://ridewave:ridewave@localhost:5432/ridewave_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Run the suite
+        run: pytest -q
+
+  # Floci is not available on GitHub runners, so this job uses plain PostgreSQL
+  # as a stand-in warehouse: the same staging DDL, a fixture with one row per
+  # interesting branch, then every dbt model and data test.
+  warehouse:
+    name: Warehouse models and data tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ridewave
+          POSTGRES_PASSWORD: ridewave
+          POSTGRES_DB: rideshare_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ridewave -d rideshare_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: ridewave
+      DBT_HOST: localhost
+      DBT_PORT: "5432"
+      DBT_USER: ridewave
+      DBT_PASSWORD: ridewave
+      DBT_DBNAME: rideshare_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install dbt
+        run: pip install dbt-core==1.9.5 dbt-postgres==1.8.2
+      - name: Apply staging DDL
+        run: psql -h localhost -U ridewave -d rideshare_ci -v ON_ERROR_STOP=1 -f pipeline/staging.sql
+      - name: Load the warehouse fixture
+        run: psql -h localhost -U ridewave -d rideshare_ci -v ON_ERROR_STOP=1 -f tests/fixtures/warehouse_seed.sql
+      - name: Build silver and gold and run the data tests
+        run: dbt build --project-dir dbt --profiles-dir dbt
+      - name: Generate the documentation site
+        run: dbt docs generate --project-dir dbt --profiles-dir dbt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: dbt/target
+          retention-days: 14
+
+  # There is no runtime to deploy to yet; building the image is the part of the
+  # delivery pipeline that is real today. Swap the tag/push step in when a
+  # registry and host exist.
+  image:
+    name: Container image builds
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t ridewave:${{ github.sha }} .
