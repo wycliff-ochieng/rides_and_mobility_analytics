@@ -19,3 +19,4 @@ dbt/dbt_packages/
 
 # learner notes (private unless explicitly published)
 .vibe-wise/
+dbt/.user.yml
